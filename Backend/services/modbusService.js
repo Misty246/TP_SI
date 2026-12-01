@@ -1,5 +1,38 @@
 const ModbusRTU = require("modbus-serial");
 const db = require("../db");
+const { sendAlarmEmail } = require("./alarmMailer");
+
+async function ensureAlarmSchema() {
+    const [stateColumns] = await db.query("SHOW COLUMNS FROM alarms LIKE 'last_state'");
+    if (stateColumns.length === 0) {
+        await db.query(
+            "ALTER TABLE alarms ADD COLUMN last_state ENUM('normal', 'high', 'low') NOT NULL DEFAULT 'normal'"
+        );
+    }
+
+    const [recipientColumns] = await db.query("SHOW COLUMNS FROM alarms LIKE 'destinataires'");
+    if (recipientColumns.length === 0) {
+        await db.query('ALTER TABLE alarms ADD COLUMN destinataires JSON NULL');
+    }
+
+    const legacyRecipients = (process.env.ALERT_EMAIL_TO || '')
+        .split(',')
+        .map(email => email.trim())
+        .filter(Boolean);
+
+    if (legacyRecipients.length > 0) {
+        await db.query(
+            'UPDATE alarms SET destinataires = ? WHERE destinataires IS NULL',
+            [JSON.stringify(legacyRecipients)]
+        );
+    }
+}
+
+function getAlarmState(value, alarm) {
+    if (value >= alarm.seuil_haut) return 'high';
+    if (value <= alarm.seuil_bas) return 'low';
+    return 'normal';
+}
 
 /**
  * Fonction pour interroger un automate et enregistrer ses variables
@@ -7,6 +40,7 @@ const db = require("../db");
  */
 async function pollMachine(machine) {
     const client = new ModbusRTU();
+    const notifications = [];
 
     try {
         // 1. Connexion à l'automate via son IP (Port standard Modbus TCP : 502)
@@ -43,18 +77,68 @@ async function pollMachine(machine) {
 
             console.log(`[Modbus] ${v.nom} (Adr: ${address}) = ${valeurLue} ${v.unite || ''}`);
 
-            // 4. Insérer la valeur lue directement dans la table historique
+            const [alarms] = await db.query(
+                'SELECT id, seuil_haut, seuil_bas, message, destinataires, last_state FROM alarms WHERE variable_id = ?',
+                [v.id]
+            );
+
             await db.query(
                 'INSERT INTO historique (variable_id, valeur) VALUES (?, ?)',
                 [v.id, valeurLue]
             );
+
+            for (const alarm of alarms) {
+                const state = getAlarmState(valeurLue, alarm);
+
+                if (state === 'normal') {
+                    if (alarm.last_state !== 'normal') {
+                        await db.query(
+                            "UPDATE alarms SET last_state = 'normal' WHERE id = ?",
+                            [alarm.id]
+                        );
+                    }
+                    continue;
+                }
+
+                if (state === alarm.last_state) continue;
+
+                notifications.push({ alarm, variable: v, value: valeurLue, state });
+            }
         }
 
         client.close();
+
+        for (const notification of notifications) {
+            try {
+                await sendAlarmEmail({
+                    ...notification,
+                    machine
+                });
+            } catch (error) {
+                console.error(
+                    `[Alarme] Échec de l'envoi pour l'alarme ${notification.alarm.id} :`,
+                    error.message
+                );
+                continue;
+            }
+
+            try {
+                await db.query(
+                    'UPDATE alarms SET last_state = ? WHERE id = ?',
+                    [notification.state, notification.alarm.id]
+                );
+                console.log(`[Alarme] E-mail envoyé pour l'alarme ${notification.alarm.id}`);
+            } catch (error) {
+                console.error(
+                    `[Alarme] E-mail envoyé, mais état non mémorisé pour l'alarme ${notification.alarm.id} :`,
+                    error.message
+                );
+            }
+        }
     } catch (error) {
         console.error(`[Modbus Erreur] Impossible de communiquer avec ${machine.nom} (${machine.ip_address}) :`, error.message);
         try { client.close(); } catch (e) {}
     }
 }
 
-module.exports = { pollMachine };
+module.exports = { pollMachine, ensureAlarmSchema };

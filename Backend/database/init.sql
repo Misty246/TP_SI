@@ -30,3 +30,15 @@ CREATE TABLE IF NOT EXISTS historique (
     timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (variable_id) REFERENCES variable(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS alarms (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    variable_id INT NOT NULL,
+    seuil_haut FLOAT NOT NULL,
+    seuil_bas FLOAT NOT NULL,
+    message VARCHAR(255) NOT NULL,
+    destinataires JSON NULL,
+    last_state ENUM('normal', 'high', 'low') NOT NULL DEFAULT 'normal',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (variable_id) REFERENCES variable(id) ON DELETE CASCADE
+);
