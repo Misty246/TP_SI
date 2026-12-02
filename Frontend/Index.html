@@ -12,6 +12,34 @@
 </head>
 
 <body>
+<body class="auth-locked">
+<div class="login-screen" id="loginScreen">
+    <form class="login-card" id="loginForm">
+        <div class="brand-mark login-mark"><i class="bi bi-activity"></i></div>
+        <div class="eyebrow">INDUSTRIA</div>
+        <h1 data-i18n="loginTitle">Connexion</h1>
+        <p class="panel-sub" data-i18n="loginSubtitle">Identifiez-vous pour accéder au système.</p>
+
+        <label class="form-label" for="loginRole" data-i18n="accountType">Type de compte</label>
+        <select class="form-select mb-3" id="loginRole" required>
+            <option value="administrator" data-i18n="roleAdministrator">Administrateur</option>
+            <option value="technician" data-i18n="roleTechnician">Technicien</option>
+            <option value="operator" data-i18n="roleOperator">Opérateur</option>
+            <option value="readOnly" data-i18n="roleReadOnly">Lecture seule</option>
+        </select>
+
+        <div id="loginPasswordGroup">
+            <label class="form-label" for="loginPassword" data-i18n="accessPassword">Mot de passe d'accès</label>
+            <input class="form-control mb-3" id="loginPassword" type="password"
+                   inputmode="numeric" autocomplete="current-password" required>
+        </div>
+        <div class="login-error hidden" id="loginError" role="alert" data-i18n="invalidCredentials">
+            Type de compte ou mot de passe incorrect.
+        </div>
+        <button class="btn-cyan w-100 mt-2" type="submit" data-i18n="login">Se connecter</button>
+    </form>
+</div>
+
 <aside class="sidebar">
     <div class="brand">
         <div class="brand-mark"><i class="bi bi-activity"></i></div>
@@ -29,12 +57,24 @@
         <a class="nav-link" data-page="preferences">
             <i class="bi bi-gear"></i><span data-i18n="preferences">Paramètres</span>
         </a>
+    <nav aria-label="Navigation principale" data-i18n-aria-label="workspace">
+        <button class="nav-link active" type="button" data-page="dashboard" aria-current="page">
+            <i class="bi bi-grid-1x2"></i><span data-i18n="dashboard">Dashboard</span>
+        </button>
+        <button class="nav-link" type="button" data-page="settings">
+            <i class="bi bi-sliders"></i><span data-i18n="configuration">Paramétrage</span>
+        </button>
+        <button class="nav-link" type="button" data-page="preferences">
+            <i class="bi bi-gear"></i><span data-i18n="preferences">Paramètres</span>
+        </button>
     </nav>
 
     <div class="side-bottom">
         <div class="d-flex align-items-center gap-2 mb-2">
             <span class="dot"></span>
             <span id="apiStatus" style="color:#59dcb0">Connexion au backend…</span>
+            <span class="dot connection-dot" id="apiIndicator" aria-hidden="true" data-state="loading"></span>
+            <span id="apiStatus" role="status" aria-live="polite" aria-atomic="true" data-state="loading">Connexion au backend…</span>
         </div>
         <span data-i18n="prototype">Prototype de supervision v1.0</span><br>
         <span data-i18n="openSource">Solution open source</span>
@@ -56,6 +96,18 @@
                 <i class="bi bi-person-circle me-1"></i>
                 <span data-i18n="technician">Technicien</span>
             </span>
+            <span class="live-pill" id="supervisionStatus" data-state="loading"
+                  aria-live="polite" aria-atomic="true">
+                <span class="dot" aria-hidden="true"></span>
+                <span id="supervisionStatusText" data-i18n="supervisionActive">SUPERVISION ACTIVE</span>
+            </span>
+            <span class="text-secondary small d-none d-sm-inline">
+                <i class="bi bi-person-circle me-1"></i>
+                <span id="currentRoleLabel" data-i18n="roleTechnician">Technicien</span>
+            </span>
+            <button class="btn-outline btn-logout" id="logoutButton" type="button" data-action="logout">
+                <i class="bi bi-box-arrow-right me-1"></i><span data-i18n="logout">Déconnexion</span>
+            </button>
         </div>
     </header>
 
@@ -77,6 +129,11 @@
                         <span data-i18n="exportPng">Export PNG</span>
                     </button>
                     <button class="btn-cyan" onclick="exportCSV()">
+                    <button class="btn-outline" data-role-permission="export" data-action="export-chart">
+                        <i class="bi bi-image me-1"></i>
+                        <span data-i18n="exportPng">Export PNG</span>
+                    </button>
+                    <button class="btn-cyan" data-role-permission="export" data-action="export-csv">
                         <i class="bi bi-download me-1"></i>
                         <span data-i18n="exportCsv">Export CSV</span>
                     </button>
@@ -101,6 +158,8 @@
                     <div class="field">
                         <label class="form-label" data-i18n="machine">Automate</label>
                         <select id="machineFilter" class="form-select" onchange="updateVariableOptions();renderDashboard()">
+                        <label class="form-label" for="machineFilter" data-i18n="machine">Automate</label>
+                        <select id="machineFilter" class="form-select" data-action="machine-filter">
                             <option value="all" data-i18n="allMachines">Tous les automates</option>
                         </select>
                     </div>
@@ -108,6 +167,8 @@
                     <div class="field">
                         <label class="form-label" data-i18n="monitoredVariable">Variable surveillée</label>
                         <select id="variableFilter" class="form-select" onchange="renderDashboard()">
+                        <label class="form-label" for="variableFilter" data-i18n="monitoredVariable">Variable surveillée</label>
+                        <select id="variableFilter" class="form-select" data-action="dashboard-filter">
                             <option value="all" data-i18n="allVariables">Toutes les variables</option>
                         </select>
                     </div>
@@ -115,6 +176,8 @@
                     <div class="field">
                         <label class="form-label" data-i18n="period">Période</label>
                         <select id="periodFilter" class="form-select" onchange="renderDashboard()">
+                        <label class="form-label" for="periodFilter" data-i18n="period">Période</label>
+                        <select id="periodFilter" class="form-select" data-action="dashboard-filter">
                             <option value="1" data-i18n="last24Hours">Dernières 24 heures</option>
                             <option value="7" data-i18n="last7Days">7 derniers jours</option>
                             <option value="30" data-i18n="last30Days">30 derniers jours</option>
@@ -122,10 +185,21 @@
                     </div>
 
                     <button class="btn-outline" onclick="resetFilters()">
+                    <button class="btn-outline" type="button" data-action="reset-filters">
                         <i class="bi bi-arrow-counterclockwise me-1"></i>
                         <span data-i18n="reset">Réinitialiser</span>
                     </button>
                 </div>
+            </div>
+
+            <div class="data-status" id="dataStatus" data-state="loading">
+                <span id="dataStatusText" tabindex="-1" role="status" aria-live="polite" aria-atomic="true">
+                    Chargement des données…
+                </span>
+                <button class="btn-outline hidden" id="retryDataButton" type="button" data-action="retry-data">
+                    <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+                    <span data-i18n="retry">Réessayer</span>
+                </button>
             </div>
 
             <div class="kpi-grid">
@@ -135,6 +209,7 @@
                         <i class="bi bi-speedometer2 kpi-icon"></i>
                     </div>
                     <div class="kpi-value" id="kpiLast">72.4</div>
+                    <div class="kpi-value" id="kpiLast">—</div>
                     <div class="kpi-foot" data-i18n="latestValue">Valeur la plus récente</div>
                 </div>
 
@@ -144,6 +219,7 @@
                         <i class="bi bi-graph-up kpi-icon"></i>
                     </div>
                     <div class="kpi-value" id="kpiAvg">70.8</div>
+                    <div class="kpi-value" id="kpiAvg">—</div>
                     <div class="kpi-foot" data-i18n="selectedPeriod">Sur la période sélectionnée</div>
                 </div>
 
@@ -153,6 +229,7 @@
                         <i class="bi bi-arrow-down-circle kpi-icon"></i>
                     </div>
                     <div class="kpi-value" id="kpiMin">68.2</div>
+                    <div class="kpi-value" id="kpiMin">—</div>
                     <div class="kpi-foot" data-i18n="selectedPeriod">Sur la période sélectionnée</div>
                 </div>
 
@@ -162,6 +239,7 @@
                         <i class="bi bi-arrow-up-circle kpi-icon"></i>
                     </div>
                     <div class="kpi-value" id="kpiMax">74.1</div>
+                    <div class="kpi-value" id="kpiMax">—</div>
                     <div class="kpi-foot" data-i18n="selectedPeriod">Sur la période sélectionnée</div>
                 </div>
             </div>
@@ -175,6 +253,7 @@
                         </div>
                     </div>
                     <span class="live-pill">
+                    <span class="live-pill" id="liveIndicator" aria-hidden="true">
                         <span class="dot"></span>
                         <span data-i18n="live">EN DIRECT</span>
                     </span>
@@ -182,11 +261,18 @@
 
                 <div class="chart-wrap">
                     <canvas id="processChart"></canvas>
+                    <canvas id="processChart" role="img" aria-label="Graphique d’évolution des variables">
+                        Graphique d’évolution des variables.
+                    </canvas>
+                    <div class="chart-empty-state hidden" id="chartEmptyState" aria-hidden="true">
+                        <span data-i18n="chartNoData">Aucune mesure pour les filtres sélectionnés.</span>
+                    </div>
                 </div>
 
                 <div class="legend-note mt-2">
                     <i class="bi bi-info-circle me-1"></i>
                     <span>Les données affichées proviennent de la base de données.</span>
+                    <span id="chartSummary">Les données affichées proviennent de la base de données.</span>
                 </div>
             </div>
 
@@ -200,6 +286,22 @@
                         <i class="bi bi-filetype-csv me-1"></i>
                         <span data-i18n="downloadData">Télécharger les données</span>
                     </button>
+                    <div class="table-tools">
+                        <label class="visually-hidden" for="readingsSearch" data-i18n="searchReadings">Rechercher dans les relevés</label>
+                        <input class="form-control" id="readingsSearch" type="search" data-action="readings-search"
+                               data-i18n-placeholder="search" placeholder="Rechercher">
+                        <label class="visually-hidden" for="readingsSort" data-i18n="sortReadings">Trier les relevés</label>
+                        <select class="form-select" id="readingsSort" data-action="readings-sort">
+                            <option value="newest" data-i18n="newestFirst">Plus récents</option>
+                            <option value="oldest" data-i18n="oldestFirst">Plus anciens</option>
+                            <option value="value-desc" data-i18n="valueHighToLow">Valeur décroissante</option>
+                            <option value="value-asc" data-i18n="valueLowToHigh">Valeur croissante</option>
+                        </select>
+                        <button class="btn-outline" type="button" data-role-permission="export" data-action="export-csv">
+                            <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>
+                            <span data-i18n="downloadData">Télécharger les données</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="table-responsive">
@@ -212,6 +314,15 @@
                                 <th data-i18n="value">Valeur</th>
                                 <th data-i18n="unit">Unité</th>
                                 <th data-i18n="state">État</th>
+                        <caption class="visually-hidden" data-i18n="latestReadings">Derniers relevés</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col" data-i18n="timestamp">Horodatage</th>
+                                <th scope="col" data-i18n="machine">Automate</th>
+                                <th scope="col" data-i18n="variable">Variable</th>
+                                <th scope="col" data-i18n="value">Valeur</th>
+                                <th scope="col" data-i18n="unit">Unité</th>
+                                <th scope="col" data-i18n="state">État</th>
                             </tr>
                         </thead>
                         <tbody id="readingsBody"></tbody>
@@ -231,6 +342,7 @@
                     </div>
                 </div>
                 <button class="btn-cyan" onclick="openMachineModal()">
+                <button class="btn-cyan" type="button" data-role-permission="configure" data-action="add-machine">
                     <i class="bi bi-plus-lg me-1"></i>
                     <span data-i18n="addMachine">Ajouter un automate</span>
                 </button>
@@ -257,6 +369,7 @@
                             </div>
                         </div>
                         <button class="btn-cyan" onclick="openVariableModal()">
+                        <button class="btn-cyan" type="button" data-role-permission="configure" data-action="add-variable">
                             <i class="bi bi-plus-lg me-1"></i>
                             <span data-i18n="add">Ajouter</span>
                         </button>
@@ -272,6 +385,28 @@
                                     <th data-i18n="frequency">Fréquence</th>
                                     <th data-i18n="state">État</th>
                                     <th></th>
+                    <div class="table-tools config-table-tools">
+                        <label class="visually-hidden" for="variablesSearch" data-i18n="searchVariables">Rechercher une variable</label>
+                        <input class="form-control" id="variablesSearch" type="search" data-action="variables-search"
+                               data-i18n-placeholder="search" placeholder="Rechercher">
+                        <label class="visually-hidden" for="variablesSort" data-i18n="sortVariables">Trier les variables</label>
+                        <select class="form-select" id="variablesSort" data-action="variables-sort">
+                            <option value="name" data-i18n="sortByName">Nom</option>
+                            <option value="machine" data-i18n="sortByMachine">Automate</option>
+                        </select>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table">
+                            <caption class="visually-hidden" data-i18n="monitoredVariables">Variables surveillées</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col" data-i18n="variable">Variable</th>
+                                    <th scope="col" data-i18n="machine">Automate</th>
+                                    <th scope="col" data-i18n="register">Registre</th>
+                                    <th scope="col" data-i18n="frequency">Fréquence</th>
+                                    <th scope="col" data-i18n="state">État</th>
+                                    <th scope="col"><span class="visually-hidden" data-i18n="actions">Actions</span></th>
                                 </tr>
                             </thead>
                             <tbody id="configVariables"></tbody>
@@ -349,6 +484,11 @@
                         <option value="dark" data-i18n="darkTheme">Sombre</option>
                         <option value="light" data-i18n="lightTheme">Clair</option>
                         <option value="kawaii" data-i18n="kawaiiTheme">🌸 Kawaii rose</option>
+                    <select class="form-select" id="themeSelector" data-action="change-theme">
+                        <option value="dark" data-i18n="darkTheme">Sombre</option>
+                        <option value="light" data-i18n="lightTheme">Clair</option>
+                        <option value="kawaii" data-i18n="kawaiiTheme">🌸 Kawaii rose</option>
+                        <option value="electronic" data-i18n="electronicTheme">⚡ Électronique</option>
                     </select>
                 </div>
 
@@ -363,10 +503,28 @@
                         Langue de l'interface
                     </label>
                     <select class="form-select" id="languageSelector" onchange="changeLanguage(this.value)">
+                    <select class="form-select" id="languageSelector" data-action="change-language">
                         <option value="fr">🇫🇷 Français</option>
                         <option value="en">🇬🇧 English</option>
                         <option value="zh">🇨🇳 中文</option>
                         <option value="es">🇪🇸 Español</option>
+                    </select>
+                </div>
+
+                <div class="panel preference-card">
+                    <div class="preference-icon"><i class="bi bi-mouse"></i></div>
+                    <div class="panel-title" data-i18n="cursor">Curseur</div>
+                    <div class="panel-sub" data-i18n="cursorDescription">
+                        Choisissez l'icône affichée par le pointeur.
+                    </div>
+
+                    <label class="form-label mt-4" for="cursorSelector" data-i18n="cursorStyle">
+                        Style du curseur
+                    </label>
+                    <select class="form-select" id="cursorSelector" data-action="change-cursor">
+                        <option value="default" data-i18n="cursorDefault">Par défaut</option>
+                        <option value="heart" data-i18n="cursorHeart">Cœur rose</option>
+                        <option value="blue" data-i18n="cursorBlueArrow">Flèche bleue</option>
                     </select>
                 </div>
             </div>
@@ -387,11 +545,14 @@
 
 <div class="toast-msg" id="toast">
     <i class="bi bi-check-circle me-2"></i>
+<div class="toast-msg" id="toast" role="status" aria-live="polite" aria-atomic="true">
+    <i class="bi bi-check-circle me-2" id="toastIcon" aria-hidden="true"></i>
     <span id="toastText">Action réalisée</span>
 </div>
 
 <!-- MODALE AUTOMATE -->
 <div class="modal fade" id="machineModal" tabindex="-1">
+<div class="modal fade" id="machineModal" tabindex="-1" aria-labelledby="machineModalTitle">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
@@ -412,6 +573,22 @@
             <div class="modal-footer">
                 <button class="btn-outline" data-bs-dismiss="modal" data-i18n="cancel">Annuler</button>
                 <button class="btn-cyan" onclick="saveMachine()" data-i18n="save">Enregistrer</button>
+                <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Fermer" data-i18n-aria-label="close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="machineEditId">
+                <label class="form-label" for="machineName" data-i18n="machineName">Nom de l'automate</label>
+                <input class="form-control mb-3" id="machineName" placeholder="Ex. Automate ligne 1">
+                <label class="form-label" for="machineProtocol" data-i18n="protocol">Protocole</label>
+                <select class="form-select mb-3" id="machineProtocol">
+                    <option value="Modbus TCP">Modbus TCP</option>
+                </select>
+                <label class="form-label" for="machineIP" data-i18n="ipAddress">Adresse IP</label>
+                <input class="form-control" id="machineIP" placeholder="192.168.1.10">
+            </div>
+            <div class="modal-footer">
+                <button class="btn-outline" type="button" data-bs-dismiss="modal" data-i18n="cancel">Annuler</button>
+                <button class="btn-cyan" type="button" data-action="save-machine" data-i18n="save">Enregistrer</button>
             </div>
         </div>
     </div>
@@ -419,11 +596,13 @@
 
 <!-- MODALE VARIABLE -->
 <div class="modal fade" id="variableModal" tabindex="-1">
+<div class="modal fade" id="variableModal" tabindex="-1" aria-labelledby="variableModalTitle">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title fs-6" id="variableModalTitle">Ajouter une variable</h5>
                 <button class="btn-close" data-bs-dismiss="modal"></button>
+                <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Fermer" data-i18n-aria-label="close"></button>
             </div>
             <div class="modal-body">
                 <input type="hidden" id="variableEditId">
@@ -432,6 +611,10 @@
                 <input class="form-control mb-3" id="variableName" placeholder="Ex. Température cuve">
 
                 <label class="form-label" data-i18n="associatedMachine">Automate associé</label>
+                <label class="form-label" for="variableName" data-i18n="variableName">Nom de la variable</label>
+                <input class="form-control mb-3" id="variableName" placeholder="Ex. Température cuve">
+
+                <label class="form-label" for="variableMachine" data-i18n="associatedMachine">Automate associé</label>
                 <select class="form-select mb-3" id="variableMachine"></select>
 
                 <div class="row">
@@ -441,6 +624,11 @@
                     </div>
                     <div class="col-6">
                         <label class="form-label" data-i18n="unit">Unité</label>
+                        <label class="form-label" for="variableRegister" data-i18n="registerAddress">Registre / adresse</label>
+                        <input class="form-control mb-3" id="variableRegister" placeholder="40001">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" for="variableUnit" data-i18n="unit">Unité</label>
                         <input class="form-control mb-3" id="variableUnit" placeholder="°C">
                     </div>
                 </div>
@@ -448,6 +636,7 @@
                 <div class="row">
                     <div class="col-6">
                         <label class="form-label" data-i18n="dataType">Type de donnée</label>
+                        <label class="form-label" for="variableType" data-i18n="dataType">Type de donnée</label>
                         <select class="form-select" id="variableType">
                             <option>Float</option>
                             <option>Integer</option>
@@ -456,6 +645,7 @@
                     </div>
                     <div class="col-6">
                         <label class="form-label" data-i18n="frequencySeconds">Fréquence (secondes)</label>
+                        <label class="form-label" for="variableFrequency" data-i18n="frequencySeconds">Fréquence (secondes)</label>
                         <input type="number" min="1" class="form-control" id="variableFrequency" value="5">
                     </div>
                 </div>
@@ -503,6 +693,8 @@
             <div class="modal-footer">
                 <button class="btn-outline" data-bs-dismiss="modal" data-i18n="cancel">Annuler</button>
                 <button class="btn-cyan" onclick="saveAlarm()" data-i18n="save">Enregistrer</button>
+                <button class="btn-outline" type="button" data-bs-dismiss="modal" data-i18n="cancel">Annuler</button>
+                <button class="btn-cyan" type="button" data-action="save-variable" data-i18n="save">Enregistrer</button>
             </div>
         </div>
     </div>
