@@ -4,10 +4,16 @@
 
 let machines = [];
 let variables = [];
+let alarms = [];
 
 let readings = [];
 let chart = null;
 let currentPage = "dashboard";
+const API_BASE = window.API_BASE_URL ||
+    `http://${window.location.hostname || "localhost"}:3000/api`;
+
+let currentTheme = localStorage.getItem("industriaTheme") || "dark";
+let currentLanguage = localStorage.getItem("industriaLanguage") || "fr";
 let currentUser = null;
 let refreshTimer = null;
 let isLoadingBackendData = false;
@@ -56,6 +62,9 @@ const machineModal = () =>
 
 const variableModal = () =>
     bootstrap.Modal.getOrCreateInstance(document.getElementById("variableModal"));
+
+const alarmModal = () =>
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("alarmModal"));
 
 
 // ==========================================
@@ -126,6 +135,24 @@ const translations = {
         configuredMachines: "Automates configurés",
         connectedEquipment: "Équipements connectés au système",
         monitoredVariables: "Variables surveillées",
+        alarmsTitle: "Alertes par e-mail",
+        alarmsDescription: "Choisissez les seuils et les destinataires de chaque alerte.",
+        addAlarm: "Ajouter une alarme",
+        alarmVariable: "Variable surveillée",
+        thresholds: "Seuils bas / haut",
+        lowThreshold: "Seuil bas",
+        highThreshold: "Seuil haut",
+        recipients: "Destinataires",
+        recipientsHint: "Séparez plusieurs adresses par des virgules.",
+        alarmMessage: "Message de l'alerte",
+        noAlarms: "Aucune alarme configurée.",
+        addAlarmTitle: "Ajouter une alarme",
+        editAlarmTitle: "Modifier une alarme",
+        alarmSaved: "Alarme enregistrée",
+        alarmDeleted: "Alarme supprimée",
+        alarmDeleteConfirm: "Supprimer cette alarme ?",
+        addVariableFirst: "Ajoutez d’abord une variable",
+        invalidThresholds: "Le seuil bas doit être inférieur au seuil haut.",
         registerDescription: "Définissez les registres et fréquences de lecture",
         add: "Ajouter",
         register: "Registre",
@@ -189,6 +216,7 @@ const translations = {
         surveillanceDisabled: "Surveillance désactivée",
         csvDownloaded: "Export CSV téléchargé",
         chartExported: "Graphique exporté en PNG",
+        actionDone: "Action réalisée"
         actionDone: "Action réalisée",
         retry: "Réessayer",
         loadingData: "Chargement des données depuis le backend…",
@@ -286,6 +314,24 @@ const translations = {
         configuredMachines: "Configured PLCs",
         connectedEquipment: "Equipment connected to the system",
         monitoredVariables: "Monitored variables",
+        alarmsTitle: "Email alerts",
+        alarmsDescription: "Choose the thresholds and recipients for each alert.",
+        addAlarm: "Add alarm",
+        alarmVariable: "Monitored variable",
+        thresholds: "Low / high thresholds",
+        lowThreshold: "Low threshold",
+        highThreshold: "High threshold",
+        recipients: "Recipients",
+        recipientsHint: "Separate multiple addresses with commas.",
+        alarmMessage: "Alert message",
+        noAlarms: "No alarms configured.",
+        addAlarmTitle: "Add alarm",
+        editAlarmTitle: "Edit alarm",
+        alarmSaved: "Alarm saved",
+        alarmDeleted: "Alarm deleted",
+        alarmDeleteConfirm: "Delete this alarm?",
+        addVariableFirst: "Add a variable first",
+        invalidThresholds: "The low threshold must be lower than the high threshold.",
         registerDescription: "Define registers and reading frequencies",
         add: "Add",
         register: "Register",
@@ -349,6 +395,7 @@ const translations = {
         surveillanceDisabled: "Monitoring disabled",
         csvDownloaded: "CSV export downloaded",
         chartExported: "Chart exported as PNG",
+        actionDone: "Action completed"
         actionDone: "Action completed",
         retry: "Retry",
         loadingData: "Loading data from the backend…",
@@ -446,6 +493,24 @@ const translations = {
         configuredMachines: "已配置的控制器",
         connectedEquipment: "连接到系统的设备",
         monitoredVariables: "监控变量",
+        alarmsTitle: "电子邮件警报",
+        alarmsDescription: "为每个警报选择阈值和收件人。",
+        addAlarm: "添加警报",
+        alarmVariable: "监控变量",
+        thresholds: "低 / 高阈值",
+        lowThreshold: "低阈值",
+        highThreshold: "高阈值",
+        recipients: "收件人",
+        recipientsHint: "多个地址请用逗号分隔。",
+        alarmMessage: "警报消息",
+        noAlarms: "尚未配置警报。",
+        addAlarmTitle: "添加警报",
+        editAlarmTitle: "编辑警报",
+        alarmSaved: "警报已保存",
+        alarmDeleted: "警报已删除",
+        alarmDeleteConfirm: "确定删除此警报吗？",
+        addVariableFirst: "请先添加变量",
+        invalidThresholds: "低阈值必须小于高阈值。",
         registerDescription: "设置寄存器和读取频率",
         add: "添加",
         register: "寄存器",
@@ -509,6 +574,7 @@ const translations = {
         surveillanceDisabled: "监控已停用",
         csvDownloaded: "CSV 文件已下载",
         chartExported: "图表已导出为 PNG",
+        actionDone: "操作已完成"
         actionDone: "操作已完成",
         retry: "重试",
         loadingData: "正在从后端加载数据…",
@@ -606,6 +672,24 @@ const translations = {
         configuredMachines: "Autómatas configurados",
         connectedEquipment: "Equipos conectados al sistema",
         monitoredVariables: "Variables supervisadas",
+        alarmsTitle: "Alertas por correo",
+        alarmsDescription: "Elija los umbrales y destinatarios de cada alerta.",
+        addAlarm: "Añadir alerta",
+        alarmVariable: "Variable supervisada",
+        thresholds: "Umbrales bajo / alto",
+        lowThreshold: "Umbral bajo",
+        highThreshold: "Umbral alto",
+        recipients: "Destinatarios",
+        recipientsHint: "Separe varias direcciones con comas.",
+        alarmMessage: "Mensaje de alerta",
+        noAlarms: "No hay alertas configuradas.",
+        addAlarmTitle: "Añadir alerta",
+        editAlarmTitle: "Modificar alerta",
+        alarmSaved: "Alerta guardada",
+        alarmDeleted: "Alerta eliminada",
+        alarmDeleteConfirm: "¿Eliminar esta alerta?",
+        addVariableFirst: "Añada primero una variable",
+        invalidThresholds: "El umbral bajo debe ser inferior al umbral alto.",
         registerDescription: "Defina los registros y las frecuencias de lectura",
         add: "Añadir",
         register: "Registro",
@@ -669,6 +753,7 @@ const translations = {
         surveillanceDisabled: "Supervisión desactivada",
         csvDownloaded: "Archivo CSV descargado",
         chartExported: "Gráfico exportado como PNG",
+        actionDone: "Acción realizada"
         actionDone: "Acción realizada",
         retry: "Reintentar",
         loadingData: "Cargando datos del backend…",
@@ -750,6 +835,9 @@ function applyLanguage() {
         document.getElementById("breadcrumb").textContent =
             currentPage === "dashboard" ? t("dashboard") : t("configuration");
     }
+}
+
+function changeLanguage(language) {
 
     setApiStatus(document.getElementById("apiStatus").dataset.state || "loading");
     updateDataStatus(document.getElementById("dataStatus").dataset.state || "loading");
@@ -788,6 +876,12 @@ function applyTheme() {
         chart.options.scales.y.grid.color = gridColor;
         chart.options.plugins.tooltip.backgroundColor = currentTheme === "dark"
             ? "#0b1926"
+            : currentTheme === "kawaii" ? "#fff0f6" : "#ffffff";
+        chart.options.plugins.tooltip.borderColor = currentTheme === "dark"
+            ? "#355064"
+            : currentTheme === "kawaii" ? "#edb1ca" : "#d5e0e9";
+        chart.options.plugins.tooltip.titleColor = currentTheme === "dark" ? "#fff" : "#542f43";
+        chart.options.plugins.tooltip.bodyColor = currentTheme === "dark" ? "#cbd8e2" : "#654357";
             : currentTheme === "kawaii" ? "#fff0f6"
                 : currentTheme === "electronic" ? "#10162b" : "#ffffff";
         chart.options.plugins.tooltip.borderColor = currentTheme === "dark"
@@ -804,6 +898,7 @@ function applyTheme() {
 }
 
 function changeTheme(theme) {
+    if (!["dark", "light", "kawaii"].includes(theme)) return;
     if (!currentUser || !currentUser.pages.includes("preferences")) return;
     if (!["dark", "light", "kawaii", "electronic"].includes(theme)) return;
 
@@ -840,6 +935,11 @@ function initializePreferences() {
         currentLanguage = "fr";
     }
 
+    if (!["dark", "light", "kawaii"].includes(currentTheme)) {
+        currentTheme = "dark";
+    }
+
+    applyTheme();
     if (!["dark", "light", "kawaii", "electronic"].includes(currentTheme)) {
         currentTheme = "dark";
     }
@@ -866,6 +966,7 @@ async function apiRequest(path, options = {}) {
         }
     });
     const text = await response.text();
+    const result = text ? JSON.parse(text) : null;
     let result = null;
     if (text) {
         try {
@@ -882,6 +983,15 @@ async function apiRequest(path, options = {}) {
     return result;
 }
 
+function setApiStatus(connected) {
+    const status = document.getElementById("apiStatus");
+    const indicator = status.previousElementSibling;
+    status.textContent = connected ? "Backend connecté" : "Backend indisponible";
+    status.style.color = connected ? "#59dcb0" : "#ff7882";
+    indicator.style.background = connected ? "#35d39a" : "#ff6b75";
+    indicator.style.boxShadow = connected
+        ? "0 0 10px #35d39a"
+        : "0 0 10px #ff6b75";
 function setApiStatus(state) {
     const status = document.getElementById("apiStatus");
     const indicator = document.getElementById("apiIndicator");
@@ -946,6 +1056,15 @@ function escapeHtml(value) {
 }
 
 async function loadBackendData(showError = true) {
+    try {
+        const [machineRows, variableRows, historyRows, alarmRows] = await Promise.all([
+            apiRequest("/machines"),
+            apiRequest("/variables"),
+            apiRequest("/historique"),
+            apiRequest("/alarm")
+        ]);
+
+        machines = machineRows.map(machine => ({
     if (isLoadingBackendData) return;
 
     isLoadingBackendData = true;
@@ -971,6 +1090,7 @@ async function loadBackendData(showError = true) {
             protocol: machine.protocol
         }));
 
+        variables = variableRows.map(variable => ({
         const loadedVariables = variableRows.map(variable => ({
             id: Number(variable.id),
             machineId: Number(variable.machine_id),
@@ -982,6 +1102,19 @@ async function loadBackendData(showError = true) {
             active: true
         }));
 
+        alarms = alarmRows.map(alarm => ({
+            id: Number(alarm.id),
+            variableId: Number(alarm.variable_id),
+            low: Number(alarm.seuil_bas),
+            high: Number(alarm.seuil_haut),
+            message: alarm.message,
+            recipients: Array.isArray(alarm.destinataires) ? alarm.destinataires : []
+        }));
+
+        readings = historyRows.map(reading => ({
+            id: Number(reading.id),
+            variableId: Number(reading.variable_id),
+            machineId: variables.find(variable => variable.id === Number(reading.variable_id))?.machineId,
         const loadedReadings = historyRows.map(reading => ({
             id: Number(reading.id),
             variableId: Number(reading.variable_id),
@@ -990,6 +1123,19 @@ async function loadBackendData(showError = true) {
             time: new Date(reading.timestamp)
         })).filter(reading => Number.isFinite(reading.value) && !Number.isNaN(reading.time.getTime()));
 
+        setApiStatus(true);
+    } catch (error) {
+        machines = [];
+        variables = [];
+        alarms = [];
+        readings = [];
+        setApiStatus(false);
+        if (showError) notify(`Connexion au backend impossible : ${error.message}`);
+    }
+
+    populateMachineFilter();
+    renderSettings();
+    renderDashboard();
         machines = loadedMachines;
         variables = loadedVariables;
         readings = loadedReadings;
@@ -1042,6 +1188,13 @@ function fmtDate(d) {
     }).format(d);
 }
 
+function notify(msg) {
+    document.getElementById("toastText").textContent = msg;
+
+    const toast = document.getElementById("toast");
+    toast.classList.add("show");
+
+    setTimeout(() => toast.classList.remove("show"), 2400);
 function notify(msg, type = "success") {
     document.getElementById("toastText").textContent = msg;
 
@@ -1334,6 +1487,30 @@ function renderDashboard() {
         (selectedVariable === "all" || v.id == selectedVariable)
     );
 
+    const primary = activeVars[0] || variables[0];
+    let primaryRows = rows.filter(r => r.variableId === primary?.id);
+
+    if (!primaryRows.length) primaryRows = rows;
+
+    const vals = primaryRows.map(r => r.value);
+
+    const avg = vals.length
+        ? vals.reduce((a, b) => a + b, 0) / vals.length
+        : 0;
+
+    const unit = primary?.unit || "";
+
+    document.getElementById("kpiLast").innerHTML =
+        `${vals.at(-1) ?? "—"} <small>${escapeHtml(unit)}</small>`;
+
+    document.getElementById("kpiAvg").innerHTML =
+        `${vals.length ? avg.toFixed(1) : "—"} <small>${escapeHtml(unit)}</small>`;
+
+    document.getElementById("kpiMin").innerHTML =
+        `${vals.length ? Math.min(...vals).toFixed(1) : "—"} <small>${escapeHtml(unit)}</small>`;
+
+    document.getElementById("kpiMax").innerHTML =
+        `${vals.length ? Math.max(...vals).toFixed(1) : "—"} <small>${escapeHtml(unit)}</small>`;
     const primary = selectedVariable !== "all"
         ? variables.find(v => v.id == selectedVariable)
         : activeVars[0] || variables.find(v => selectedMachine === "all" || v.machineId == selectedMachine);
@@ -1451,6 +1628,13 @@ function renderDashboard() {
                 tooltip: {
                     backgroundColor: currentTheme === "dark"
                         ? "#0b1926"
+                        : currentTheme === "kawaii" ? "#fff0f6" : "#ffffff",
+                    borderColor: currentTheme === "dark"
+                        ? "#355064"
+                        : currentTheme === "kawaii" ? "#edb1ca" : "#d5e0e9",
+                    borderWidth: 1,
+                    titleColor: currentTheme === "dark" ? "#fff" : "#542f43",
+                    bodyColor: currentTheme === "dark" ? "#cbd8e2" : "#654357"
                         : currentTheme === "kawaii" ? "#fff0f6"
                             : currentTheme === "electronic" ? "#10162b" : "#ffffff",
                     borderColor: currentTheme === "dark"
@@ -1486,6 +1670,16 @@ function renderDashboard() {
         }
     });
 
+
+    // ======================================
+    // TABLEAU DES DERNIERS RELEVES
+    // ======================================
+
+    const body = document.getElementById("readingsBody");
+
+    const latest = rows
+        .slice()
+        .sort((a, b) => b.time - a.time)
     const plottedDatasets = datasets.filter(dataset => dataset.data.some(value => value !== null));
     const plottedReadings = plottedDatasets.reduce(
         (count, dataset) => count + dataset.data.filter(value => value !== null).length,
@@ -1548,6 +1742,7 @@ function renderReadingsTable(rows) {
                 </tr>
             `;
         }).join("")
+        : `<tr><td colspan="6" class="empty">${t("noReadings")}</td></tr>`;
         : `<tr><td colspan="6" class="empty">${rows.length && searchTerm ? t("noMatches") : t("noReadings")}</td></tr>`;
 }
 
@@ -1627,6 +1822,7 @@ function exportCSV() {
 // ==========================================
 
 function exportChart() {
+    if (!chart) return;
     if (!hasPermission("export")) return;
     if (!chart || !chart.data.datasets.some(dataset =>
         dataset.data.some(value => value !== null)
@@ -1651,6 +1847,8 @@ function exportChart() {
 // ==========================================
 
 function renderSettings() {
+    document.getElementById("machineCount").textContent =
+        `${machines.length} ${t("equipment")}`;
     if (!currentUser || !currentUser.pages.includes("settings")) return;
 
     document.getElementById("machineCount").textContent =
@@ -1688,6 +1886,15 @@ function renderSettings() {
                         </div>
                     </div>
 
+                    <div class="d-flex gap-2">
+                        <button class="btn-outline" onclick="openMachineModal(${m.id})">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+
+                        <button class="btn-outline" onclick="deleteMachine(${m.id})">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
                     ${hasPermission("configure") ? `<div class="d-flex gap-2">
                         <button class="btn-outline" type="button" data-action="edit-machine" data-id="${m.id}"
                                 aria-label="${escapeHtml(t("editMachine"))} ${escapeHtml(m.name)}" title="${escapeHtml(t("editMachine"))}">
@@ -1706,6 +1913,8 @@ function renderSettings() {
 
     // Liste des variables
     document.getElementById("configVariables").innerHTML =
+        variables.length
+            ? variables.map(v => `
         visibleVariables.length
             ? visibleVariables.map(v => `
                 <tr>
@@ -1726,6 +1935,135 @@ function renderSettings() {
                         </span>
                     </td>
 
+                    <td>
+                        <div class="d-flex gap-1">
+                            <button class="btn-outline" onclick="openVariableModal(${v.id})">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+
+                            <button class="btn-outline" onclick="deleteVariable(${v.id})">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join("")
+            : `<tr><td colspan="6" class="empty">${t("noVariable")}</td></tr>`;
+
+    document.getElementById("configAlarms").innerHTML =
+        alarms.length
+            ? alarms.map(alarm => `
+                <tr>
+                    <td><strong>${escapeHtml(variableName(alarm.variableId))}</strong></td>
+                    <td>${escapeHtml(alarm.low)} / ${escapeHtml(alarm.high)}</td>
+                    <td>${alarm.recipients.map(escapeHtml).join("<br>")}</td>
+                    <td>${escapeHtml(alarm.message)}</td>
+                    <td>
+                        <div class="d-flex gap-1">
+                            <button class="btn-outline" onclick="openAlarmModal(${alarm.id})" aria-label="${escapeHtml(t("editAlarmTitle"))}">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn-outline" onclick="deleteAlarm(${alarm.id})" aria-label="${escapeHtml(t("alarmDeleteConfirm"))}">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join("")
+            : `<tr><td colspan="5" class="empty">${t("noAlarms")}</td></tr>`;
+}
+
+function openAlarmModal(id) {
+    if (!variables.length) {
+        notify(t("addVariableFirst"));
+        return;
+    }
+
+    const alarm = alarms.find(item => item.id === id);
+    document.getElementById("alarmEditId").value = alarm?.id || "";
+    document.getElementById("alarmVariable").innerHTML = variables.map(variable => `
+        <option value="${variable.id}">
+            ${escapeHtml(variable.name)} · ${escapeHtml(machineName(variable.machineId))}
+        </option>
+    `).join("");
+    document.getElementById("alarmVariable").value =
+        alarm?.variableId || variables[0].id;
+    document.getElementById("alarmLowThreshold").value = alarm?.low ?? "";
+    document.getElementById("alarmHighThreshold").value = alarm?.high ?? "";
+    document.getElementById("alarmRecipients").value =
+        alarm?.recipients.join(", ") || "";
+    document.getElementById("alarmMessage").value = alarm?.message || "";
+    document.getElementById("alarmModalTitle").textContent =
+        alarm ? t("editAlarmTitle") : t("addAlarmTitle");
+
+    alarmModal().show();
+}
+
+async function saveAlarm() {
+    const id = Number(document.getElementById("alarmEditId").value);
+    const variableId = Number(document.getElementById("alarmVariable").value);
+    const lowValue = document.getElementById("alarmLowThreshold").value.trim();
+    const highValue = document.getElementById("alarmHighThreshold").value.trim();
+    const low = Number(lowValue);
+    const high = Number(highValue);
+    const recipientsInput = document.getElementById("alarmRecipients");
+    const recipients = recipientsInput.value
+        .split(",")
+        .map(email => email.trim())
+        .filter(Boolean);
+    const message = document.getElementById("alarmMessage").value.trim();
+
+    if (!variableId || !message || recipients.length === 0) {
+        notify(t("completeFields"));
+        return;
+    }
+
+    if (
+        lowValue === "" ||
+        highValue === "" ||
+        !Number.isFinite(low) ||
+        !Number.isFinite(high) ||
+        low >= high
+    ) {
+        notify(t("invalidThresholds"));
+        return;
+    }
+
+    if (!recipientsInput.checkValidity()) {
+        recipientsInput.reportValidity();
+        return;
+    }
+
+    try {
+        const payload = {
+            variable_id: variableId,
+            seuil_bas: low,
+            seuil_haut: high,
+            message,
+            destinataires: recipients
+        };
+        await apiRequest(id ? `/alarm/${id}` : "/alarm", {
+            method: id ? "PATCH" : "POST",
+            body: JSON.stringify(payload)
+        });
+        alarmModal().hide();
+        await loadBackendData(false);
+        notify(t("alarmSaved"));
+    } catch (error) {
+        notify(`Enregistrement impossible : ${error.message}`);
+    }
+}
+
+async function deleteAlarm(id) {
+    if (!confirm(t("alarmDeleteConfirm"))) return;
+
+    try {
+        await apiRequest(`/alarm/${id}`, { method: "DELETE" });
+        await loadBackendData(false);
+        notify(t("alarmDeleted"));
+    } catch (error) {
+        notify(`Suppression impossible : ${error.message}`);
+    }
                     ${hasPermission("configure") ? `<td>
                         <div class="d-flex gap-1">
                             <button class="btn-outline" type="button" data-action="edit-variable" data-id="${v.id}"
@@ -1775,6 +2113,7 @@ async function saveMachine() {
     const protocol = document.getElementById("machineProtocol").value;
 
     if (!name || !ip) {
+        notify(t("completeFields"));
         notify(t("completeFields"), "error");
         return;
     }
@@ -1789,6 +2128,7 @@ async function saveMachine() {
         await loadBackendData(false);
         notify(t("machineSaved"));
     } catch (error) {
+        notify(`Enregistrement impossible : ${error.message}`);
         notify(`Enregistrement impossible : ${error.message}`, "error");
     }
 }
@@ -1802,6 +2142,7 @@ async function deleteMachine(id) {
         await loadBackendData(false);
         notify(t("machineDeleted"));
     } catch (error) {
+        notify(`Suppression impossible : ${error.message}`);
         notify(`Suppression impossible : ${error.message}`, "error");
     }
 }
@@ -1867,6 +2208,7 @@ async function saveVariable() {
     );
 
     if (!name || !register || !machineId) {
+        notify(t("completeFields"));
         notify(t("completeFields"), "error");
         return;
     }
@@ -1888,6 +2230,7 @@ async function saveVariable() {
         await loadBackendData(false);
         notify(t("variableSaved"));
     } catch (error) {
+        notify(`Enregistrement impossible : ${error.message}`);
         notify(`Enregistrement impossible : ${error.message}`, "error");
     }
 }
@@ -1906,6 +2249,7 @@ async function deleteVariable(id) {
         await loadBackendData(false);
         notify(t("variableDeleted"));
     } catch (error) {
+        notify(`Suppression impossible : ${error.message}`);
         notify(`Suppression impossible : ${error.message}`, "error");
     }
 }
@@ -1915,4 +2259,7 @@ async function deleteVariable(id) {
 // 18. INITIALISATION DE L'APPLICATION
 // ==========================================
 
+initializePreferences();
+loadBackendData();
+setInterval(() => loadBackendData(false), 15000);
 initializePreferences();

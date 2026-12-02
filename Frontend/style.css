@@ -121,6 +121,8 @@ html[data-theme="kawaii"] body {
         radial-gradient(circle at 28% 78%, rgba(255, 218, 231, .24), transparent 22rem);
 }
 
+html[data-theme="kawaii"] body::after {
+    content: "🌸  ♡  ✿  ♡  🌷";
 html[data-theme="kawaii"] body::before {
     content: "🐱";
     position: fixed;
@@ -141,6 +143,9 @@ html[data-theme="kawaii"] body::after {
     color: #d76596;
     font-size: 21px;
     letter-spacing: 5px;
+    opacity: .58;
+    pointer-events: none;
+}
     opacity: .72;
     pointer-events: none;
 }
@@ -241,6 +246,10 @@ html[data-theme="electronic"] body::after {
     padding: 11px 12px;
     margin: 3px 0;
     display: flex;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+    cursor: pointer;
     width: 100%;
     align-items: center;
     gap: 12px;
