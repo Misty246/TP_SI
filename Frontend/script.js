@@ -8,11 +8,48 @@ let variables = [];
 let readings = [];
 let chart = null;
 let currentPage = "dashboard";
+let currentUser = null;
+let refreshTimer = null;
+let isLoadingBackendData = false;
+let hasLoadedBackendData = false;
+let lastSuccessfulRefresh = null;
+let toastTimer = null;
 const API_BASE = window.API_BASE_URL ||
     `http://${window.location.hostname || "localhost"}:3000/api`;
 
+const accountRoles = {
+    administrator: {
+        password: "1111",
+        labelKey: "roleAdministrator",
+        pages: ["dashboard", "settings", "preferences"],
+        canExport: true,
+        canConfigure: true
+    },
+    technician: {
+        password: "1111",
+        labelKey: "roleTechnician",
+        pages: ["dashboard", "settings", "preferences"],
+        canExport: true,
+        canConfigure: true
+    },
+    operator: {
+        password: "1111",
+        labelKey: "roleOperator",
+        pages: ["dashboard"],
+        canExport: true,
+        canConfigure: false
+    },
+    readOnly: {
+        labelKey: "roleReadOnly",
+        pages: ["dashboard"],
+        canExport: false,
+        canConfigure: false
+    }
+};
+
 let currentTheme = localStorage.getItem("industriaTheme") || "dark";
 let currentLanguage = localStorage.getItem("industriaLanguage") || "fr";
+let currentCursor = localStorage.getItem("industriaCursor") || "default";
 
 const machineModal = () =>
     bootstrap.Modal.getOrCreateInstance(document.getElementById("machineModal"));
@@ -37,6 +74,17 @@ const translations = {
         openSource: "Solution open source",
         supervisionActive: "SUPERVISION ACTIVE",
         technician: "Technicien",
+        roleAdministrator: "Administrateur",
+        roleTechnician: "Technicien",
+        roleOperator: "Opérateur",
+        roleReadOnly: "Lecture seule",
+        loginTitle: "Connexion",
+        loginSubtitle: "Identifiez-vous pour accéder au système.",
+        accountType: "Type de compte",
+        accessPassword: "Mot de passe d'accès",
+        invalidCredentials: "Type de compte ou mot de passe incorrect.",
+        login: "Se connecter",
+        logout: "Déconnexion",
         overview: "Vue d'ensemble · Supervision",
         dashboardTitle: "Dashboard process",
         dashboardSubtitle: "Suivez les performances de vos installations en temps réel.",
@@ -88,10 +136,17 @@ const translations = {
         preferencesSubtitle: "Personnalisez l'apparence et la langue de votre interface.",
         appearance: "Apparence",
         appearanceDescription: "Choisissez le thème visuel de l'application.",
+        cursor: "Curseur",
+        cursorDescription: "Choisissez l'icône affichée par le pointeur.",
+        cursorStyle: "Style du curseur",
+        cursorDefault: "Par défaut",
+        cursorHeart: "Cœur rose",
+        cursorBlueArrow: "Flèche bleue",
         interfaceTheme: "Thème de l'interface",
         darkTheme: "Sombre",
         lightTheme: "Clair",
         kawaiiTheme: "🌸 Kawaii rose",
+        electronicTheme: "⚡ Électronique",
         language: "Langue",
         languageDescription: "Sélectionnez la langue de l'interface.",
         interfaceLanguage: "Langue de l'interface",
@@ -134,7 +189,39 @@ const translations = {
         surveillanceDisabled: "Surveillance désactivée",
         csvDownloaded: "Export CSV téléchargé",
         chartExported: "Graphique exporté en PNG",
-        actionDone: "Action réalisée"
+        actionDone: "Action réalisée",
+        retry: "Réessayer",
+        loadingData: "Chargement des données depuis le backend…",
+        refreshingData: "Actualisation des données…",
+        dataLoaded: "Données à jour. Dernière mise à jour :",
+        noMeasurements: "Aucune mesure reçue du backend.",
+        loadFailed: "Impossible de charger les données du backend.",
+        staleData: "Backend indisponible : affichage des dernières données valides. Dernière mise à jour :",
+        apiConnecting: "Connexion au backend…",
+        apiConnected: "Backend connecté",
+        apiUnavailable: "Backend indisponible",
+        invalidApiResponse: "Le backend a renvoyé une réponse invalide.",
+        chartNoData: "Aucune mesure pour les filtres sélectionnés.",
+        chartDataSummary: "Graphique présentant {variables} variable(s) et {readings} mesure(s).",
+        close: "Fermer",
+        protocol: "Protocole",
+        editMachine: "Modifier l’automate",
+        deleteMachine: "Supprimer l’automate",
+        editVariable: "Modifier la variable",
+        deleteVariable: "Supprimer la variable",
+        search: "Rechercher",
+        searchReadings: "Rechercher dans les relevés",
+        searchVariables: "Rechercher une variable",
+        sortReadings: "Trier les relevés",
+        sortVariables: "Trier les variables",
+        newestFirst: "Plus récents",
+        oldestFirst: "Plus anciens",
+        valueHighToLow: "Valeur décroissante",
+        valueLowToHigh: "Valeur croissante",
+        sortByName: "Nom",
+        sortByMachine: "Automate",
+        noMatches: "Aucun résultat pour cette recherche.",
+        actions: "Actions"
     },
 
     en: {
@@ -147,6 +234,17 @@ const translations = {
         openSource: "Open source solution",
         supervisionActive: "MONITORING ACTIVE",
         technician: "Technician",
+        roleAdministrator: "Administrator",
+        roleTechnician: "Technician",
+        roleOperator: "Operator",
+        roleReadOnly: "Read-only",
+        loginTitle: "Sign in",
+        loginSubtitle: "Sign in to access the system.",
+        accountType: "Account type",
+        accessPassword: "Access password",
+        invalidCredentials: "Incorrect account type or password.",
+        login: "Sign in",
+        logout: "Sign out",
         overview: "Overview · Monitoring",
         dashboardTitle: "Process dashboard",
         dashboardSubtitle: "Monitor your installations' performance in real time.",
@@ -198,10 +296,17 @@ const translations = {
         preferencesSubtitle: "Customize the appearance and language of your interface.",
         appearance: "Appearance",
         appearanceDescription: "Choose the application's visual theme.",
+        cursor: "Cursor",
+        cursorDescription: "Choose the pointer icon displayed by the interface.",
+        cursorStyle: "Cursor style",
+        cursorDefault: "Default",
+        cursorHeart: "Pink heart",
+        cursorBlueArrow: "Blue arrow",
         interfaceTheme: "Interface theme",
         darkTheme: "Dark",
         lightTheme: "Light",
         kawaiiTheme: "🌸 Pink kawaii",
+        electronicTheme: "⚡ Electronic",
         language: "Language",
         languageDescription: "Select the interface language.",
         interfaceLanguage: "Interface language",
@@ -244,7 +349,39 @@ const translations = {
         surveillanceDisabled: "Monitoring disabled",
         csvDownloaded: "CSV export downloaded",
         chartExported: "Chart exported as PNG",
-        actionDone: "Action completed"
+        actionDone: "Action completed",
+        retry: "Retry",
+        loadingData: "Loading data from the backend…",
+        refreshingData: "Refreshing data…",
+        dataLoaded: "Data up to date. Last update:",
+        noMeasurements: "No measurements received from the backend.",
+        loadFailed: "Unable to load data from the backend.",
+        staleData: "Backend unavailable: showing the last valid data. Last update:",
+        apiConnecting: "Connecting to backend…",
+        apiConnected: "Backend connected",
+        apiUnavailable: "Backend unavailable",
+        invalidApiResponse: "The backend returned an invalid response.",
+        chartNoData: "No measurements for the selected filters.",
+        chartDataSummary: "Chart showing {variables} variable(s) and {readings} measurement(s).",
+        close: "Close",
+        protocol: "Protocol",
+        editMachine: "Edit PLC",
+        deleteMachine: "Delete PLC",
+        editVariable: "Edit variable",
+        deleteVariable: "Delete variable",
+        search: "Search",
+        searchReadings: "Search readings",
+        searchVariables: "Search variables",
+        sortReadings: "Sort readings",
+        sortVariables: "Sort variables",
+        newestFirst: "Newest first",
+        oldestFirst: "Oldest first",
+        valueHighToLow: "Value: high to low",
+        valueLowToHigh: "Value: low to high",
+        sortByName: "Name",
+        sortByMachine: "PLC",
+        noMatches: "No matches for this search.",
+        actions: "Actions"
     },
 
     zh: {
@@ -257,6 +394,17 @@ const translations = {
         openSource: "开源解决方案",
         supervisionActive: "监控已启用",
         technician: "技术人员",
+        roleAdministrator: "管理员",
+        roleTechnician: "技术人员",
+        roleOperator: "操作员",
+        roleReadOnly: "只读",
+        loginTitle: "登录",
+        loginSubtitle: "登录以访问系统。",
+        accountType: "账户类型",
+        accessPassword: "访问密码",
+        invalidCredentials: "账户类型或密码错误。",
+        login: "登录",
+        logout: "退出登录",
         overview: "概览 · 监控",
         dashboardTitle: "工艺仪表盘",
         dashboardSubtitle: "实时监控设备运行性能。",
@@ -308,10 +456,17 @@ const translations = {
         preferencesSubtitle: "自定义界面的外观和语言。",
         appearance: "外观",
         appearanceDescription: "选择应用程序的视觉主题。",
+        cursor: "鼠标指针",
+        cursorDescription: "选择界面显示的指针图标。",
+        cursorStyle: "指针样式",
+        cursorDefault: "默认",
+        cursorHeart: "粉色爱心",
+        cursorBlueArrow: "蓝色箭头",
         interfaceTheme: "界面主题",
         darkTheme: "深色",
         lightTheme: "浅色",
         kawaiiTheme: "🌸 粉色可爱风",
+        electronicTheme: "⚡ 电子风",
         language: "语言",
         languageDescription: "选择界面语言。",
         interfaceLanguage: "界面语言",
@@ -354,7 +509,39 @@ const translations = {
         surveillanceDisabled: "监控已停用",
         csvDownloaded: "CSV 文件已下载",
         chartExported: "图表已导出为 PNG",
-        actionDone: "操作已完成"
+        actionDone: "操作已完成",
+        retry: "重试",
+        loadingData: "正在从后端加载数据…",
+        refreshingData: "正在更新数据…",
+        dataLoaded: "数据已更新。上次更新：",
+        noMeasurements: "后端没有返回测量数据。",
+        loadFailed: "无法从后端加载数据。",
+        staleData: "后端不可用：正在显示最后一次有效数据。上次更新：",
+        apiConnecting: "正在连接后端…",
+        apiConnected: "后端已连接",
+        apiUnavailable: "后端不可用",
+        invalidApiResponse: "后端返回了无效响应。",
+        chartNoData: "所选筛选条件没有测量数据。",
+        chartDataSummary: "图表显示 {variables} 个变量和 {readings} 条测量记录。",
+        close: "关闭",
+        protocol: "协议",
+        editMachine: "编辑控制器",
+        deleteMachine: "删除控制器",
+        editVariable: "编辑变量",
+        deleteVariable: "删除变量",
+        search: "搜索",
+        searchReadings: "搜索测量记录",
+        searchVariables: "搜索变量",
+        sortReadings: "排序测量记录",
+        sortVariables: "排序变量",
+        newestFirst: "最新优先",
+        oldestFirst: "最早优先",
+        valueHighToLow: "数值从高到低",
+        valueLowToHigh: "数值从低到高",
+        sortByName: "名称",
+        sortByMachine: "控制器",
+        noMatches: "没有匹配的结果。",
+        actions: "操作"
     },
 
     es: {
@@ -367,6 +554,17 @@ const translations = {
         openSource: "Solución de código abierto",
         supervisionActive: "SUPERVISIÓN ACTIVA",
         technician: "Técnico",
+        roleAdministrator: "Administrador",
+        roleTechnician: "Técnico",
+        roleOperator: "Operador",
+        roleReadOnly: "Solo lectura",
+        loginTitle: "Iniciar sesión",
+        loginSubtitle: "Identifíquese para acceder al sistema.",
+        accountType: "Tipo de cuenta",
+        accessPassword: "Contraseña de acceso",
+        invalidCredentials: "Tipo de cuenta o contraseña incorrectos.",
+        login: "Iniciar sesión",
+        logout: "Cerrar sesión",
         overview: "Vista general · Supervisión",
         dashboardTitle: "Panel de proceso",
         dashboardSubtitle: "Supervise el rendimiento de sus instalaciones en tiempo real.",
@@ -418,10 +616,17 @@ const translations = {
         preferencesSubtitle: "Personalice la apariencia y el idioma de su interfaz.",
         appearance: "Apariencia",
         appearanceDescription: "Elija el tema visual de la aplicación.",
+        cursor: "Cursor",
+        cursorDescription: "Elija el icono que mostrará el puntero.",
+        cursorStyle: "Estilo del cursor",
+        cursorDefault: "Predeterminado",
+        cursorHeart: "Corazón rosa",
+        cursorBlueArrow: "Flecha azul",
         interfaceTheme: "Tema de la interfaz",
         darkTheme: "Oscuro",
         lightTheme: "Claro",
         kawaiiTheme: "🌸 Kawaii rosa",
+        electronicTheme: "⚡ Electrónico",
         language: "Idioma",
         languageDescription: "Seleccione el idioma de la interfaz.",
         interfaceLanguage: "Idioma de la interfaz",
@@ -464,7 +669,39 @@ const translations = {
         surveillanceDisabled: "Supervisión desactivada",
         csvDownloaded: "Archivo CSV descargado",
         chartExported: "Gráfico exportado como PNG",
-        actionDone: "Acción realizada"
+        actionDone: "Acción realizada",
+        retry: "Reintentar",
+        loadingData: "Cargando datos del backend…",
+        refreshingData: "Actualizando datos…",
+        dataLoaded: "Datos actualizados. Última actualización:",
+        noMeasurements: "El backend no devolvió mediciones.",
+        loadFailed: "No se pudieron cargar los datos del backend.",
+        staleData: "Backend no disponible: se muestran los últimos datos válidos. Última actualización:",
+        apiConnecting: "Conectando con el backend…",
+        apiConnected: "Backend conectado",
+        apiUnavailable: "Backend no disponible",
+        invalidApiResponse: "El backend devolvió una respuesta no válida.",
+        chartNoData: "No hay mediciones para los filtros seleccionados.",
+        chartDataSummary: "Gráfico con {variables} variable(s) y {readings} medición(es).",
+        close: "Cerrar",
+        protocol: "Protocolo",
+        editMachine: "Editar autómata",
+        deleteMachine: "Eliminar autómata",
+        editVariable: "Editar variable",
+        deleteVariable: "Eliminar variable",
+        search: "Buscar",
+        searchReadings: "Buscar lecturas",
+        searchVariables: "Buscar variables",
+        sortReadings: "Ordenar lecturas",
+        sortVariables: "Ordenar variables",
+        newestFirst: "Más recientes",
+        oldestFirst: "Más antiguas",
+        valueHighToLow: "Valor: descendente",
+        valueLowToHigh: "Valor: ascendente",
+        sortByName: "Nombre",
+        sortByMachine: "Autómata",
+        noMatches: "No hay resultados para esta búsqueda.",
+        actions: "Acciones"
     }
 };
 
@@ -485,6 +722,12 @@ function applyLanguage() {
     document.querySelectorAll("[data-i18n]").forEach(element => {
         const key = element.dataset.i18n;
         if (t(key)) element.textContent = t(key);
+    });
+    document.querySelectorAll("[data-i18n-aria-label]").forEach(element => {
+        element.setAttribute("aria-label", t(element.dataset.i18nAriaLabel));
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach(element => {
+        element.setAttribute("placeholder", t(element.dataset.i18nPlaceholder));
     });
 
     document.getElementById("languageSelector").value = currentLanguage;
@@ -507,9 +750,13 @@ function applyLanguage() {
         document.getElementById("breadcrumb").textContent =
             currentPage === "dashboard" ? t("dashboard") : t("configuration");
     }
+
+    setApiStatus(document.getElementById("apiStatus").dataset.state || "loading");
+    updateDataStatus(document.getElementById("dataStatus").dataset.state || "loading");
 }
 
 function changeLanguage(language) {
+    if (!currentUser || !currentUser.pages.includes("preferences")) return;
     if (!translations[language]) return;
 
     currentLanguage = language;
@@ -541,25 +788,45 @@ function applyTheme() {
         chart.options.scales.y.grid.color = gridColor;
         chart.options.plugins.tooltip.backgroundColor = currentTheme === "dark"
             ? "#0b1926"
-            : currentTheme === "kawaii" ? "#fff0f6" : "#ffffff";
+            : currentTheme === "kawaii" ? "#fff0f6"
+                : currentTheme === "electronic" ? "#10162b" : "#ffffff";
         chart.options.plugins.tooltip.borderColor = currentTheme === "dark"
             ? "#355064"
-            : currentTheme === "kawaii" ? "#edb1ca" : "#d5e0e9";
-        chart.options.plugins.tooltip.titleColor = currentTheme === "dark" ? "#fff" : "#542f43";
-        chart.options.plugins.tooltip.bodyColor = currentTheme === "dark" ? "#cbd8e2" : "#654357";
+            : currentTheme === "kawaii" ? "#edb1ca"
+                : currentTheme === "electronic" ? "#40549a" : "#d5e0e9";
+        chart.options.plugins.tooltip.titleColor = currentTheme === "electronic"
+            ? "#e9edff" : currentTheme === "dark" ? "#fff" : "#542f43";
+        chart.options.plugins.tooltip.bodyColor = currentTheme === "electronic"
+            ? "#bfcaff" : currentTheme === "dark" ? "#cbd8e2" : "#654357";
 
         chart.update();
     }
 }
 
 function changeTheme(theme) {
-    if (!["dark", "light", "kawaii"].includes(theme)) return;
+    if (!currentUser || !currentUser.pages.includes("preferences")) return;
+    if (!["dark", "light", "kawaii", "electronic"].includes(theme)) return;
 
     currentTheme = theme;
     localStorage.setItem("industriaTheme", theme);
 
     applyTheme();
     renderDashboard();
+    notify(t("actionDone"));
+}
+
+function applyCursor() {
+    document.documentElement.dataset.cursor = currentCursor;
+    document.getElementById("cursorSelector").value = currentCursor;
+}
+
+function changeCursor(cursor) {
+    if (!currentUser || !currentUser.pages.includes("preferences")) return;
+    if (!["default", "heart", "blue"].includes(cursor)) return;
+
+    currentCursor = cursor;
+    localStorage.setItem("industriaCursor", cursor);
+    applyCursor();
     notify(t("actionDone"));
 }
 
@@ -573,11 +840,15 @@ function initializePreferences() {
         currentLanguage = "fr";
     }
 
-    if (!["dark", "light", "kawaii"].includes(currentTheme)) {
+    if (!["dark", "light", "kawaii", "electronic"].includes(currentTheme)) {
         currentTheme = "dark";
+    }
+    if (!["default", "heart", "blue"].includes(currentCursor)) {
+        currentCursor = "default";
     }
 
     applyTheme();
+    applyCursor();
     applyLanguage();
 }
 
@@ -595,7 +866,14 @@ async function apiRequest(path, options = {}) {
         }
     });
     const text = await response.text();
-    const result = text ? JSON.parse(text) : null;
+    let result = null;
+    if (text) {
+        try {
+            result = JSON.parse(text);
+        } catch {
+            if (response.ok) throw new Error(t("invalidApiResponse"));
+        }
+    }
 
     if (!response.ok) {
         throw new Error(result?.error || `Erreur API (${response.status})`);
@@ -604,15 +882,57 @@ async function apiRequest(path, options = {}) {
     return result;
 }
 
-function setApiStatus(connected) {
+function setApiStatus(state) {
     const status = document.getElementById("apiStatus");
-    const indicator = status.previousElementSibling;
-    status.textContent = connected ? "Backend connecté" : "Backend indisponible";
-    status.style.color = connected ? "#59dcb0" : "#ff7882";
-    indicator.style.background = connected ? "#35d39a" : "#ff6b75";
-    indicator.style.boxShadow = connected
-        ? "0 0 10px #35d39a"
-        : "0 0 10px #ff6b75";
+    const indicator = document.getElementById("apiIndicator");
+    const statusKeys = {
+        loading: "apiConnecting",
+        connected: "apiConnected",
+        unavailable: "apiUnavailable"
+    };
+
+    status.dataset.state = state;
+    indicator.dataset.state = state;
+    status.textContent = t(statusKeys[state]);
+    const supervisionStatus = document.getElementById("supervisionStatus");
+    supervisionStatus.dataset.state = state;
+    document.getElementById("supervisionStatusText").textContent =
+        t(state === "connected" ? "supervisionActive" : statusKeys[state]);
+
+    const liveLabel = document.querySelector("#liveIndicator [data-i18n]");
+    if (liveLabel) {
+        liveLabel.textContent = t(state === "connected" ? "live" : statusKeys[state]);
+    }
+}
+
+function updateDataStatus(state) {
+    const container = document.getElementById("dataStatus");
+    const text = document.getElementById("dataStatusText");
+    const retryButton = document.getElementById("retryDataButton");
+    const stateKeys = {
+        loading: "loadingData",
+        refreshing: "refreshingData",
+        error: "loadFailed",
+        stale: "staleData",
+        empty: "noMeasurements"
+    };
+
+    container.dataset.state = state;
+    container.classList.toggle("is-error", state === "error" || state === "stale");
+    document.getElementById("dashboardPage").setAttribute(
+        "aria-busy",
+        String(state === "loading" || state === "refreshing")
+    );
+    retryButton.classList.toggle("hidden", state !== "error" && state !== "stale");
+
+    if (state === "loaded" || state === "stale") {
+        const label = t(state === "stale" ? "staleData" : "dataLoaded");
+        text.textContent = lastSuccessfulRefresh
+            ? `${label} ${fmtDate(lastSuccessfulRefresh)}`
+            : label;
+    } else {
+        text.textContent = t(stateKeys[state]);
+    }
 }
 
 function escapeHtml(value) {
@@ -626,6 +946,13 @@ function escapeHtml(value) {
 }
 
 async function loadBackendData(showError = true) {
+    if (isLoadingBackendData) return;
+
+    isLoadingBackendData = true;
+    updateDataStatus(hasLoadedBackendData ? "refreshing" : "loading");
+    if (!hasLoadedBackendData) setApiStatus("loading");
+
+    let loadError = null;
     try {
         const [machineRows, variableRows, historyRows] = await Promise.all([
             apiRequest("/machines"),
@@ -633,14 +960,18 @@ async function loadBackendData(showError = true) {
             apiRequest("/historique")
         ]);
 
-        machines = machineRows.map(machine => ({
+        if (![machineRows, variableRows, historyRows].every(Array.isArray)) {
+            throw new Error(t("invalidApiResponse"));
+        }
+
+        const loadedMachines = machineRows.map(machine => ({
             id: Number(machine.id),
             name: machine.nom,
             ip: machine.ip_address,
             protocol: machine.protocol
         }));
 
-        variables = variableRows.map(variable => ({
+        const loadedVariables = variableRows.map(variable => ({
             id: Number(variable.id),
             machineId: Number(variable.machine_id),
             name: variable.nom,
@@ -651,26 +982,35 @@ async function loadBackendData(showError = true) {
             active: true
         }));
 
-        readings = historyRows.map(reading => ({
+        const loadedReadings = historyRows.map(reading => ({
             id: Number(reading.id),
             variableId: Number(reading.variable_id),
-            machineId: variables.find(variable => variable.id === Number(reading.variable_id))?.machineId,
+            machineId: loadedVariables.find(variable => variable.id === Number(reading.variable_id))?.machineId,
             value: Number(reading.valeur),
             time: new Date(reading.timestamp)
         })).filter(reading => Number.isFinite(reading.value) && !Number.isNaN(reading.time.getTime()));
 
-        setApiStatus(true);
+        machines = loadedMachines;
+        variables = loadedVariables;
+        readings = loadedReadings;
+        hasLoadedBackendData = true;
+        lastSuccessfulRefresh = new Date();
+        setApiStatus("connected");
+        updateDataStatus(readings.length ? "loaded" : "empty");
     } catch (error) {
-        machines = [];
-        variables = [];
-        readings = [];
-        setApiStatus(false);
-        if (showError) notify(`Connexion au backend impossible : ${error.message}`);
+        loadError = error;
+        setApiStatus("unavailable");
+        updateDataStatus(hasLoadedBackendData ? "stale" : "error");
+    } finally {
+        isLoadingBackendData = false;
+        populateMachineFilter();
+        renderSettings();
+        renderDashboard();
     }
 
-    populateMachineFilter();
-    renderSettings();
-    renderDashboard();
+    if (loadError && showError) {
+        notify(`${t("loadFailed")} ${loadError.message}`, "error");
+    }
 }
 
 
@@ -702,13 +1042,86 @@ function fmtDate(d) {
     }).format(d);
 }
 
-function notify(msg) {
+function notify(msg, type = "success") {
     document.getElementById("toastText").textContent = msg;
 
     const toast = document.getElementById("toast");
+    const icon = document.getElementById("toastIcon");
+    const isError = type === "error";
+    toast.classList.toggle("is-error", isError);
+    toast.setAttribute("role", isError ? "alert" : "status");
+    toast.setAttribute("aria-live", isError ? "assertive" : "polite");
+    icon.className = `bi ${isError ? "bi-exclamation-triangle" : "bi-check-circle"} me-2`;
     toast.classList.add("show");
 
-    setTimeout(() => toast.classList.remove("show"), 2400);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 4000);
+}
+
+function hasPermission(permission) {
+    if (!currentUser) return false;
+    return permission === "configure"
+        ? currentUser.canConfigure
+        : permission === "export"
+            ? currentUser.canExport
+            : false;
+}
+
+function updateRoleAccess() {
+    document.querySelectorAll(".nav-link").forEach(link => {
+        link.classList.toggle("hidden", !currentUser.pages.includes(link.dataset.page));
+    });
+
+    document.querySelectorAll("[data-role-permission]").forEach(element => {
+        element.classList.toggle("hidden", !hasPermission(element.dataset.rolePermission));
+    });
+
+    document.getElementById("currentRoleLabel").textContent = t(currentUser.labelKey);
+}
+
+function updateLoginPasswordRequirement() {
+    const isReadOnly = document.getElementById("loginRole").value === "readOnly";
+    const passwordInput = document.getElementById("loginPassword");
+
+    document.getElementById("loginPasswordGroup").classList.toggle("hidden", isReadOnly);
+    passwordInput.required = !isReadOnly;
+    if (isReadOnly) passwordInput.value = "";
+    document.getElementById("loginError").classList.add("hidden");
+}
+
+function login(event) {
+    event.preventDefault();
+
+    const roleId = document.getElementById("loginRole").value;
+    const role = accountRoles[roleId];
+    const password = document.getElementById("loginPassword").value;
+
+    if (!role || (roleId !== "readOnly" && password !== role.password)) {
+        document.getElementById("loginError").classList.remove("hidden");
+        document.getElementById(role ? "loginPassword" : "loginRole").focus();
+        return;
+    }
+
+    currentUser = { ...role };
+    document.getElementById("loginError").classList.add("hidden");
+    document.getElementById("loginPassword").value = "";
+    document.body.classList.remove("auth-locked");
+    updateRoleAccess();
+    showPage("dashboard");
+    loadBackendData();
+    refreshTimer = setInterval(() => loadBackendData(false), 15000);
+}
+
+function logout() {
+    if (refreshTimer) {
+        clearInterval(refreshTimer);
+        refreshTimer = null;
+    }
+
+    currentUser = null;
+    document.body.classList.add("auth-locked");
+    document.getElementById("loginPassword").value = "";
+    document.getElementById("loginRole").focus();
 }
 
 
@@ -717,6 +1130,8 @@ function notify(msg) {
 // ==========================================
 
 function showPage(page) {
+    if (!currentUser || !currentUser.pages.includes(page)) return;
+
     currentPage = page;
 
     document.getElementById("dashboardPage")
@@ -730,6 +1145,11 @@ function showPage(page) {
 
     document.querySelectorAll(".nav-link").forEach(link => {
         link.classList.toggle("active", link.dataset.page === page);
+        if (link.dataset.page === page) {
+            link.setAttribute("aria-current", "page");
+        } else {
+            link.removeAttribute("aria-current");
+        }
     });
 
     const breadcrumb = document.getElementById("breadcrumb");
@@ -748,6 +1168,101 @@ function showPage(page) {
 document.querySelectorAll(".nav-link").forEach(link => {
     link.addEventListener("click", () => showPage(link.dataset.page));
 });
+document.getElementById("loginForm").addEventListener("submit", login);
+document.getElementById("loginRole").addEventListener("change", updateLoginPasswordRequirement);
+
+document.addEventListener("click", event => {
+    if (!(event.target instanceof Element)) return;
+    const control = event.target.closest("[data-action]");
+    if (!control) return;
+
+    const id = Number(control.dataset.id);
+    switch (control.dataset.action) {
+        case "logout":
+            logout();
+            break;
+        case "export-chart":
+            exportChart();
+            break;
+        case "export-csv":
+            exportCSV();
+            break;
+        case "reset-filters":
+            resetFilters();
+            break;
+        case "retry-data":
+            loadBackendData();
+            document.getElementById("dataStatusText").focus();
+            break;
+        case "add-machine":
+            openMachineModal();
+            break;
+        case "add-variable":
+            openVariableModal();
+            break;
+        case "save-machine":
+            saveMachine();
+            break;
+        case "save-variable":
+            saveVariable();
+            break;
+        case "edit-machine":
+            openMachineModal(id);
+            break;
+        case "delete-machine":
+            deleteMachine(id);
+            break;
+        case "edit-variable":
+            openVariableModal(id);
+            break;
+        case "delete-variable":
+            deleteVariable(id);
+            break;
+    }
+});
+
+document.addEventListener("change", event => {
+    const control = event.target;
+    if (!(control instanceof HTMLSelectElement)) return;
+
+    switch (control.dataset.action) {
+        case "machine-filter":
+            updateVariableOptions();
+            renderDashboard();
+            break;
+        case "dashboard-filter":
+            renderDashboard();
+            break;
+        case "readings-sort":
+            renderReadingsTable(selectedReadings());
+            break;
+        case "variables-sort":
+            renderSettings();
+            break;
+        case "change-theme":
+            changeTheme(control.value);
+            break;
+        case "change-language":
+            changeLanguage(control.value);
+            break;
+        case "change-cursor":
+            changeCursor(control.value);
+            break;
+    }
+});
+
+document.addEventListener("input", event => {
+    const control = event.target;
+    if (!(control instanceof HTMLInputElement)) return;
+
+    if (control.dataset.action === "readings-search") {
+        renderReadingsTable(selectedReadings());
+    } else if (control.dataset.action === "variables-search") {
+        renderSettings();
+    }
+});
+
+updateLoginPasswordRequirement();
 
 
 // ==========================================
@@ -819,30 +1334,38 @@ function renderDashboard() {
         (selectedVariable === "all" || v.id == selectedVariable)
     );
 
-    const primary = activeVars[0] || variables[0];
-    let primaryRows = rows.filter(r => r.variableId === primary?.id);
-
-    if (!primaryRows.length) primaryRows = rows;
+    const primary = selectedVariable !== "all"
+        ? variables.find(v => v.id == selectedVariable)
+        : activeVars[0] || variables.find(v => selectedMachine === "all" || v.machineId == selectedMachine);
+    const primaryRows = primary
+        ? rows.filter(r => r.variableId === primary.id)
+        : [];
 
     const vals = primaryRows.map(r => r.value);
 
-    const avg = vals.length
-        ? vals.reduce((a, b) => a + b, 0) / vals.length
-        : 0;
-
     const unit = primary?.unit || "";
+    const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+    const renderKpi = (id, value) => {
+        const element = document.getElementById(id);
+        element.replaceChildren();
 
-    document.getElementById("kpiLast").innerHTML =
-        `${vals.at(-1) ?? "—"} <small>${escapeHtml(unit)}</small>`;
+        if (value === null || value === undefined) {
+            element.textContent = "—";
+            return;
+        }
 
-    document.getElementById("kpiAvg").innerHTML =
-        `${vals.length ? avg.toFixed(1) : "—"} <small>${escapeHtml(unit)}</small>`;
+        element.append(document.createTextNode(Number(value).toFixed(1)));
+        if (unit) {
+            const unitLabel = document.createElement("small");
+            unitLabel.textContent = ` ${unit}`;
+            element.append(unitLabel);
+        }
+    };
 
-    document.getElementById("kpiMin").innerHTML =
-        `${vals.length ? Math.min(...vals).toFixed(1) : "—"} <small>${escapeHtml(unit)}</small>`;
-
-    document.getElementById("kpiMax").innerHTML =
-        `${vals.length ? Math.max(...vals).toFixed(1) : "—"} <small>${escapeHtml(unit)}</small>`;
+    renderKpi("kpiLast", vals.at(-1));
+    renderKpi("kpiAvg", avg);
+    renderKpi("kpiMin", vals.length ? Math.min(...vals) : null);
+    renderKpi("kpiMax", vals.length ? Math.max(...vals) : null);
 
 
     // ======================================
@@ -859,6 +1382,12 @@ function renderDashboard() {
         "#f2a7bd",
         "#8dbfa9",
         "#e5a84e"
+    ] : currentTheme === "electronic" ? [
+        "#54e6ff",
+        "#9d8bff",
+        "#45e6b0",
+        "#ffbf5c",
+        "#ff658c"
     ] : [
         "#27c5df",
         "#35d39a",
@@ -922,13 +1451,17 @@ function renderDashboard() {
                 tooltip: {
                     backgroundColor: currentTheme === "dark"
                         ? "#0b1926"
-                        : currentTheme === "kawaii" ? "#fff0f6" : "#ffffff",
+                        : currentTheme === "kawaii" ? "#fff0f6"
+                            : currentTheme === "electronic" ? "#10162b" : "#ffffff",
                     borderColor: currentTheme === "dark"
                         ? "#355064"
-                        : currentTheme === "kawaii" ? "#edb1ca" : "#d5e0e9",
+                        : currentTheme === "kawaii" ? "#edb1ca"
+                            : currentTheme === "electronic" ? "#40549a" : "#d5e0e9",
                     borderWidth: 1,
-                    titleColor: currentTheme === "dark" ? "#fff" : "#542f43",
-                    bodyColor: currentTheme === "dark" ? "#cbd8e2" : "#654357"
+                    titleColor: currentTheme === "electronic"
+                        ? "#e9edff" : currentTheme === "dark" ? "#fff" : "#542f43",
+                    bodyColor: currentTheme === "electronic"
+                        ? "#bfcaff" : currentTheme === "dark" ? "#cbd8e2" : "#654357"
                 }
             },
 
@@ -953,16 +1486,47 @@ function renderDashboard() {
         }
     });
 
+    const plottedDatasets = datasets.filter(dataset => dataset.data.some(value => value !== null));
+    const plottedReadings = plottedDatasets.reduce(
+        (count, dataset) => count + dataset.data.filter(value => value !== null).length,
+        0
+    );
+    const chartHasData = plottedDatasets.length > 0;
+    const chartSummary = chartHasData
+        ? t("chartDataSummary")
+            .replace("{variables}", String(plottedDatasets.length))
+            .replace("{readings}", String(plottedReadings))
+        : t("chartNoData");
+    document.getElementById("chartEmptyState").classList.toggle("hidden", chartHasData);
+    document.getElementById("chartSummary").textContent = chartSummary;
+    ctx.setAttribute("aria-label", chartSummary);
 
-    // ======================================
-    // TABLEAU DES DERNIERS RELEVES
-    // ======================================
+    renderReadingsTable(rows);
+}
 
+function renderReadingsTable(rows) {
     const body = document.getElementById("readingsBody");
 
+    const searchTerm = document.getElementById("readingsSearch").value.trim().toLocaleLowerCase();
+    const sortOrder = document.getElementById("readingsSort").value;
     const latest = rows
-        .slice()
-        .sort((a, b) => b.time - a.time)
+        .filter(reading => {
+            if (!searchTerm) return true;
+            const variable = variables.find(item => item.id === reading.variableId);
+            return [
+                fmtDate(reading.time),
+                machineName(reading.machineId),
+                variable?.name || "",
+                reading.value,
+                variable?.unit || ""
+            ].join(" ").toLocaleLowerCase().includes(searchTerm);
+        })
+        .sort((a, b) => {
+            if (sortOrder === "oldest") return a.time - b.time;
+            if (sortOrder === "value-desc") return b.value - a.value;
+            if (sortOrder === "value-asc") return a.value - b.value;
+            return b.time - a.time;
+        })
         .slice(0, 12);
 
     body.innerHTML = latest.length
@@ -984,7 +1548,7 @@ function renderDashboard() {
                 </tr>
             `;
         }).join("")
-        : `<tr><td colspan="6" class="empty">${t("noReadings")}</td></tr>`;
+        : `<tr><td colspan="6" class="empty">${rows.length && searchTerm ? t("noMatches") : t("noReadings")}</td></tr>`;
 }
 
 
@@ -1009,6 +1573,8 @@ function resetFilters() {
 // ==========================================
 
 function exportCSV() {
+    if (!hasPermission("export")) return;
+
     const rows = selectedReadings().sort((a, b) => a.time - b.time);
 
     const lines = [
@@ -1061,7 +1627,13 @@ function exportCSV() {
 // ==========================================
 
 function exportChart() {
-    if (!chart) return;
+    if (!hasPermission("export")) return;
+    if (!chart || !chart.data.datasets.some(dataset =>
+        dataset.data.some(value => value !== null)
+    )) {
+        notify(t("chartNoData"), "error");
+        return;
+    }
 
     const a = document.createElement("a");
 
@@ -1079,8 +1651,22 @@ function exportChart() {
 // ==========================================
 
 function renderSettings() {
+    if (!currentUser || !currentUser.pages.includes("settings")) return;
+
     document.getElementById("machineCount").textContent =
         `${machines.length} ${t("equipment")}`;
+    const searchTerm = document.getElementById("variablesSearch").value.trim().toLocaleLowerCase();
+    const sortOrder = document.getElementById("variablesSort").value;
+    const visibleVariables = variables
+        .filter(variable => !searchTerm || [
+            variable.name,
+            machineName(variable.machineId),
+            variable.register,
+            variable.unit
+        ].join(" ").toLocaleLowerCase().includes(searchTerm))
+        .sort((a, b) => sortOrder === "machine"
+            ? machineName(a.machineId).localeCompare(machineName(b.machineId))
+            : a.name.localeCompare(b.name));
 
     // Liste des automates
     document.getElementById("machineList").innerHTML =
@@ -1102,15 +1688,17 @@ function renderSettings() {
                         </div>
                     </div>
 
-                    <div class="d-flex gap-2">
-                        <button class="btn-outline" onclick="openMachineModal(${m.id})">
+                    ${hasPermission("configure") ? `<div class="d-flex gap-2">
+                        <button class="btn-outline" type="button" data-action="edit-machine" data-id="${m.id}"
+                                aria-label="${escapeHtml(t("editMachine"))} ${escapeHtml(m.name)}" title="${escapeHtml(t("editMachine"))}">
                             <i class="bi bi-pencil"></i>
                         </button>
 
-                        <button class="btn-outline" onclick="deleteMachine(${m.id})">
+                        <button class="btn-outline" type="button" data-action="delete-machine" data-id="${m.id}"
+                                aria-label="${escapeHtml(t("deleteMachine"))} ${escapeHtml(m.name)}" title="${escapeHtml(t("deleteMachine"))}">
                             <i class="bi bi-trash"></i>
                         </button>
-                    </div>
+                    </div>` : ""}
                 </div>
             `).join("")
             : `<div class="empty">${t("noMachine")}</div>`;
@@ -1118,8 +1706,8 @@ function renderSettings() {
 
     // Liste des variables
     document.getElementById("configVariables").innerHTML =
-        variables.length
-            ? variables.map(v => `
+        visibleVariables.length
+            ? visibleVariables.map(v => `
                 <tr>
                     <td>
                         <strong>${escapeHtml(v.name)}</strong>
@@ -1138,20 +1726,22 @@ function renderSettings() {
                         </span>
                     </td>
 
-                    <td>
+                    ${hasPermission("configure") ? `<td>
                         <div class="d-flex gap-1">
-                            <button class="btn-outline" onclick="openVariableModal(${v.id})">
+                            <button class="btn-outline" type="button" data-action="edit-variable" data-id="${v.id}"
+                                    aria-label="${escapeHtml(t("editVariable"))} ${escapeHtml(v.name)}" title="${escapeHtml(t("editVariable"))}">
                                 <i class="bi bi-pencil"></i>
                             </button>
 
-                            <button class="btn-outline" onclick="deleteVariable(${v.id})">
+                            <button class="btn-outline" type="button" data-action="delete-variable" data-id="${v.id}"
+                                    aria-label="${escapeHtml(t("deleteVariable"))} ${escapeHtml(v.name)}" title="${escapeHtml(t("deleteVariable"))}">
                                 <i class="bi bi-trash"></i>
                             </button>
                         </div>
-                    </td>
+                    </td>` : ""}
                 </tr>
             `).join("")
-            : `<tr><td colspan="6" class="empty">${t("noVariable")}</td></tr>`;
+            : `<tr><td colspan="6" class="empty">${variables.length && searchTerm ? t("noMatches") : t("noVariable")}</td></tr>`;
 }
 
 
@@ -1160,6 +1750,8 @@ function renderSettings() {
 // ==========================================
 
 function openMachineModal(id) {
+    if (!hasPermission("configure")) return;
+
     const machine = machines.find(x => x.id === id);
 
     document.getElementById("machineEditId").value = machine?.id || "";
@@ -1174,6 +1766,8 @@ function openMachineModal(id) {
 }
 
 async function saveMachine() {
+    if (!hasPermission("configure")) return;
+
     const id = +document.getElementById("machineEditId").value;
 
     const name = document.getElementById("machineName").value.trim();
@@ -1181,7 +1775,7 @@ async function saveMachine() {
     const protocol = document.getElementById("machineProtocol").value;
 
     if (!name || !ip) {
-        notify(t("completeFields"));
+        notify(t("completeFields"), "error");
         return;
     }
 
@@ -1195,11 +1789,12 @@ async function saveMachine() {
         await loadBackendData(false);
         notify(t("machineSaved"));
     } catch (error) {
-        notify(`Enregistrement impossible : ${error.message}`);
+        notify(`Enregistrement impossible : ${error.message}`, "error");
     }
 }
 
 async function deleteMachine(id) {
+    if (!hasPermission("configure")) return;
     if (!confirm(t("machineDeleteConfirm"))) return;
 
     try {
@@ -1207,7 +1802,7 @@ async function deleteMachine(id) {
         await loadBackendData(false);
         notify(t("machineDeleted"));
     } catch (error) {
-        notify(`Suppression impossible : ${error.message}`);
+        notify(`Suppression impossible : ${error.message}`, "error");
     }
 }
 
@@ -1217,6 +1812,8 @@ async function deleteMachine(id) {
 // ==========================================
 
 function openVariableModal(id) {
+    if (!hasPermission("configure")) return;
+
     if (!machines.length) {
         notify(t("addMachineFirst"));
         return;
@@ -1254,6 +1851,8 @@ function openVariableModal(id) {
 }
 
 async function saveVariable() {
+    if (!hasPermission("configure")) return;
+
     const id = +document.getElementById("variableEditId").value;
 
     const name = document.getElementById("variableName").value.trim();
@@ -1268,7 +1867,7 @@ async function saveVariable() {
     );
 
     if (!name || !register || !machineId) {
-        notify(t("completeFields"));
+        notify(t("completeFields"), "error");
         return;
     }
 
@@ -1289,7 +1888,7 @@ async function saveVariable() {
         await loadBackendData(false);
         notify(t("variableSaved"));
     } catch (error) {
-        notify(`Enregistrement impossible : ${error.message}`);
+        notify(`Enregistrement impossible : ${error.message}`, "error");
     }
 }
 
@@ -1299,6 +1898,7 @@ async function saveVariable() {
 // ==========================================
 
 async function deleteVariable(id) {
+    if (!hasPermission("configure")) return;
     if (!confirm(t("variableDeleteConfirm"))) return;
 
     try {
@@ -1306,7 +1906,7 @@ async function deleteVariable(id) {
         await loadBackendData(false);
         notify(t("variableDeleted"));
     } catch (error) {
-        notify(`Suppression impossible : ${error.message}`);
+        notify(`Suppression impossible : ${error.message}`, "error");
     }
 }
 
@@ -1316,5 +1916,3 @@ async function deleteVariable(id) {
 // ==========================================
 
 initializePreferences();
-loadBackendData();
-setInterval(() => loadBackendData(false), 15000);
